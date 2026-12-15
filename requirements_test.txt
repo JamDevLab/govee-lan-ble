@@ -1,0 +1,5 @@
+pytest-homeassistant-custom-component
+pyserial
+hassil
+home-assistant-intents
+aiousbwatcher

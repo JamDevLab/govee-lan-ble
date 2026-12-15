@@ -1,0 +1,96 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Govee per LAN suchen",
+        "description": "IP leer lassen für automatische Suche (Multicast). LAN-Steuerung muss in der Govee-App aktiv sein.",
+        "data": {
+          "host": "IP-Adresse (optional)",
+          "ble_only": "Ohne LAN fortfahren (nur BLE)"
+        }
+      },
+      "pick": {
+        "title": "Gerät wählen",
+        "data": {
+          "device_id": "Gerät"
+        }
+      },
+      "ble": {
+        "title": "Bluetooth (optional)",
+        "description": "BLE-Adresse für {device} als Fallback wählen. ✓ = passende Kennung.",
+        "data": {
+          "ble_address": "BLE-Adresse"
+        }
+      },
+      "bluetooth_confirm": {
+        "description": "{name} per Bluetooth gefunden. Einrichten? Ein passendes LAN-Gerät wird automatisch gesucht."
+      }
+    },
+    "error": {
+      "no_devices": "Kein Govee-Gerät per LAN gefunden. LAN-Steuerung aktiv? Gleiches Netz/VLAN? Multicast erlaubt?",
+      "port_in_use": "UDP-Port 4002 ist belegt. Bitte 'Govee lights local' / govee2mqtt deaktivieren."
+    },
+    "abort": {
+      "already_configured": "Gerät ist bereits eingerichtet (Daten aktualisiert).",
+      "nothing_configured": "Weder LAN noch BLE ausgewählt."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Optionen",
+        "data": {
+          "transport": "Verbindung",
+          "ble_color_mode": "BLE-Farbbefehl",
+          "ble_brightness_max": "BLE-Helligkeitsskala",
+          "poll_interval": "Abfrageintervall (s)"
+        }
+      }
+    }
+  },
+  "selector": {
+    "transport": {
+      "options": {
+        "auto": "Automatisch (LAN, BLE-Fallback)",
+        "lan": "Nur LAN",
+        "ble": "Nur BLE"
+      }
+    },
+    "ble_color_mode": {
+      "options": {
+        "0d": "33 05 0D (Standard, H6159 mit WLAN)",
+        "02": "33 05 02 (reine BLE-Controller)",
+        "15": "33 05 15 (segmentiert/RGBIC)"
+      }
+    },
+    "ble_brightness_max": {
+      "options": {
+        "100": "1–100 % (Standard, H6159 mit WLAN)",
+        "255": "6–254 (reine BLE-Controller)"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "transport": {
+        "name": "Verbindung",
+        "state": {
+          "lan": "LAN",
+          "ble": "Bluetooth",
+          "none": "Keine"
+        }
+      }
+    },
+    "select": {
+      "transport_mode": {
+        "name": "Verbindungsmodus",
+        "state": {
+          "auto": "Automatisch (LAN, BLE-Fallback)",
+          "lan": "Nur LAN",
+          "ble": "Nur BLE"
+        }
+      }
+    }
+  }
+}

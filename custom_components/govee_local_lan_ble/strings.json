@@ -1,0 +1,96 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Find Govee via LAN",
+        "description": "Leave IP empty for automatic discovery (multicast). LAN control must be enabled in the Govee app.",
+        "data": {
+          "host": "IP address (optional)",
+          "ble_only": "Continue without LAN (BLE only)"
+        }
+      },
+      "pick": {
+        "title": "Select device",
+        "data": {
+          "device_id": "Device"
+        }
+      },
+      "ble": {
+        "title": "Bluetooth (optional)",
+        "description": "Choose the BLE address for {device} as fallback. ✓ = matching ID.",
+        "data": {
+          "ble_address": "BLE address"
+        }
+      },
+      "bluetooth_confirm": {
+        "description": "Found {name} via Bluetooth. Set up? A matching LAN device will be searched automatically."
+      }
+    },
+    "error": {
+      "no_devices": "No Govee device found via LAN.",
+      "port_in_use": "UDP port 4002 in use. Disable 'Govee lights local' / govee2mqtt."
+    },
+    "abort": {
+      "already_configured": "Device already configured (data updated).",
+      "nothing_configured": "Neither LAN nor BLE selected."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options",
+        "data": {
+          "transport": "Connection",
+          "ble_color_mode": "BLE color command",
+          "ble_brightness_max": "BLE brightness scale",
+          "poll_interval": "Poll interval (s)"
+        }
+      }
+    }
+  },
+  "selector": {
+    "transport": {
+      "options": {
+        "auto": "Auto (LAN, BLE fallback)",
+        "lan": "LAN only",
+        "ble": "BLE only"
+      }
+    },
+    "ble_color_mode": {
+      "options": {
+        "0d": "33 05 0D (default, H6159 with Wi-Fi)",
+        "02": "33 05 02 (BLE-only controllers)",
+        "15": "33 05 15 (segmented/RGBIC)"
+      }
+    },
+    "ble_brightness_max": {
+      "options": {
+        "100": "1–100 % (default, H6159 with Wi-Fi)",
+        "255": "6–254 (BLE-only controllers)"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "transport": {
+        "name": "Connection",
+        "state": {
+          "lan": "LAN",
+          "ble": "Bluetooth",
+          "none": "None"
+        }
+      }
+    },
+    "select": {
+      "transport_mode": {
+        "name": "Connection mode",
+        "state": {
+          "auto": "Auto (LAN, BLE fallback)",
+          "lan": "LAN only",
+          "ble": "BLE only"
+        }
+      }
+    }
+  }
+}

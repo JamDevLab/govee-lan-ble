@@ -1,0 +1,26 @@
+name: Model report
+description: Report whether another Govee model works (LAN and/or BLE)
+labels: [model]
+body:
+  - type: input
+    id: model
+    attributes: {label: Model (SKU), placeholder: H6159}
+    validations: {required: true}
+  - type: dropdown
+    id: transport
+    attributes:
+      label: Transport tested
+      options: [LAN, BLE, Both]
+    validations: {required: true}
+  - type: textarea
+    id: result
+    attributes:
+      label: What works and what does not
+      description: Power, brightness, color, color temperature. For BLE add the color format (0d/02/15) and brightness scale that worked.
+    validations: {required: true}
+  - type: textarea
+    id: logs
+    attributes:
+      label: Debug log
+      description: Remove MAC addresses and IPs if you want.
+      render: text

@@ -1,0 +1,74 @@
+# Motion sensor at the bed. Home Assistant normally handles the automation;
+# this ESP lights the strip over BLE only while Home Assistant is unreachable.
+
+substitutions:
+  name: bedside
+  govee_mac: "AA:BB:CC:DD:A5:EE"   # BLE MAC of the strip
+
+esphome:
+  name: ${name}
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+api:
+  reboot_timeout: 0s              # default is 15 min; without Home Assistant the ESP would keep rebooting
+
+ota:
+  - platform: esphome
+
+external_components:
+  - source: github://JamDevLab/govee-lan-ble@main
+    components: [govee_ble]
+
+esp32_ble_tracker:
+  scan_parameters:
+    active: false
+
+ble_client:
+  - mac_address: ${govee_mac}
+    id: govee_client
+    auto_connect: false
+
+light:
+  - platform: govee_ble
+    id: strip
+    name: "Strip (BLE)"
+    ble_client_id: govee_client
+    restore_mode: ALWAYS_OFF
+    idle_timeout: 60s             # connect on demand, no permanent connection
+
+binary_sensor:
+  - platform: gpio
+    id: pir
+    name: "Bed motion"
+    device_class: motion
+    pin:
+      number: GPIO27              # adjust to your wiring
+      mode: INPUT_PULLDOWN
+    filters:
+      - delayed_off: 30s          # keep the light on for 30 s after the last motion
+    on_press:
+      - if:
+          condition:
+            not:
+              api.connected:
+          then:
+            - light.turn_on:
+                id: strip
+                brightness: 20%
+                color_mode: COLOR_TEMPERATURE
+                color_temperature: 2700 K
+    on_release:
+      - if:
+          condition:
+            not:
+              api.connected:
+          then:
+            - light.turn_off: strip
