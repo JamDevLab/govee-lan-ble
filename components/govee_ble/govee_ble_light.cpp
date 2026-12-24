@@ -119,7 +119,7 @@ void GoveeBleLight::write_state(light::LightState *state) {
   if (!this->dirty_)
     this->dirty_since_ = millis();
   this->dirty_ = true;
-  this->out_len_ = 0;  // drop an old, half-sent command
+  this->drop_frames_();  // drop an old, half-sent command
   this->last_activity_ = millis();
   if (kelvin)
     ESP_LOGI(TAG, "New state: %s %u K %u%%", on ? "ON" : "OFF", kelvin, pct);
@@ -145,6 +145,19 @@ void GoveeBleLight::push_frame_(const uint8_t *payload, size_t len, uint16_t del
   this->out_[this->out_len_++] = build_frame(payload, len);
 }
 
+void GoveeBleLight::drop_frames_() {
+  if (this->out_len_ > 0) {
+    // build_pending_ already noted these values as sent. Ask for them again, otherwise a color
+    // whose frame never left would be lost.
+    this->color_touched_ |= this->frames_color_;
+    this->brightness_touched_ |= this->frames_brightness_;
+    if (this->frames_power_ && this->out_pos_ == 0)
+      this->sent_on_ = -1;
+  }
+  this->out_len_ = 0;
+  this->out_pos_ = 0;
+}
+
 void GoveeBleLight::build_pending_() {
   this->out_len_ = 0;
   this->out_pos_ = 0;
@@ -158,6 +171,8 @@ void GoveeBleLight::build_pending_() {
     delay = this->want_on_ ? (uint16_t) this->power_on_delay_ : 0;
   }
   this->sent_on_ = this->want_on_ ? 1 : 0;
+  this->frames_power_ = power_changed;
+  this->frames_color_ = this->frames_brightness_ = false;
 
   // 2) OFF: send nothing else
   if (!this->want_on_)
@@ -182,6 +197,9 @@ void GoveeBleLight::build_pending_() {
                          this->want_b_ != this->sent_b_);
       }
       brightness_changed = (this->want_brightness_pct_ != this->sent_brightness_pct_);
+      // Touched but equal: dropped before sending, or refused by the strip in this color format
+      color_changed |= this->color_touched_;
+      brightness_changed |= this->brightness_touched_;
     } else {
       // Light was already on but the strip state is unknown (e.g. after a reconnect).
       // The user chose new values explicitly (dirty_ is true) -> send.
@@ -197,6 +215,8 @@ void GoveeBleLight::build_pending_() {
   }
   this->color_touched_ = false;
   this->brightness_touched_ = false;
+  this->frames_color_ = color_changed;
+  this->frames_brightness_ = brightness_changed;
 
   // Send color if changed
   if (color_changed) {
@@ -410,14 +430,14 @@ void GoveeBleLight::gattc_event_handler(esp_gattc_cb_event_t event, esp_gatt_if_
       this->char_handle_ = 0;
       this->notify_handle_ = 0;
       this->verify_at_ = 0;
-      this->sent_on_ = -1;  // strip state unknown afterwards (app/HA)
       this->sent_color_valid_ = false;  // color state unknown after disconnect
       // resend a half-sent command completely on the next connect
       if (this->out_len_ > 0) {
-        this->out_len_ = 0;
+        this->drop_frames_();
         this->dirty_ = true;
         this->dirty_since_ = millis();
       }
+      this->sent_on_ = -1;  // strip state unknown afterwards (app/HA)
       break;
     case ESP_GATTC_NOTIFY_EVT:
       if (param->notify.handle == this->notify_handle_ && param->notify.value_len > 0)
@@ -506,7 +526,8 @@ void GoveeBleLight::check_color_reply_(uint8_t mode, uint8_t r, uint8_t g, uint8
   this->verify_formats_++;
   this->color_cmd_ = this->color_cmd_ == 0x02 ? 0x0D : 0x02;
   ESP_LOGW(TAG, "Color not applied, switching to format 0x%02X and resending", this->color_cmd_);
-  // Resend the full wanted state
+  // Resend the color, which already counts as sent
+  this->color_touched_ = true;
   this->dirty_ = true;
   this->dirty_since_ = millis();
   this->last_activity_ = millis();
