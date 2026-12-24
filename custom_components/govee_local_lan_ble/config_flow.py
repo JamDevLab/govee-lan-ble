@@ -95,11 +95,13 @@ class GoveeLocalLanBleConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
+            if user_input.get("ble_only"):
+                return await self.async_step_ble()
             host = (user_input.get(CONF_HOST) or "").strip() or None
             try:
                 devices = await self._scan(host)
             except OSError as err:
-                _LOGGER.error("LAN-Scan fehlgeschlagen: %s", err)
+                _LOGGER.error("LAN scan failed: %s", err)
                 errors["base"] = "port_in_use"
             else:
                 if devices:
@@ -108,8 +110,6 @@ class GoveeLocalLanBleConfigFlow(ConfigFlow, domain=DOMAIN):
                         self._lan = devices[0]
                         return await self.async_step_ble()
                     return await self.async_step_pick()
-                if user_input.get("ble_only"):
-                    return await self.async_step_ble()
                 errors["base"] = "no_devices"
 
         return self.async_show_form(
@@ -215,15 +215,17 @@ class GoveeLocalLanBleConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         assert self._ble is not None
         if user_input is not None:
-            # look for a matching LAN device (same SKU and short ID preferred)
+            # look for the same device on the LAN; the model alone could be a second strip
             sku = self._ble_sku(self._ble.address)
             try:
                 devices = await self._scan(None)
             except OSError:
                 devices = []
-            match = [d for d in devices if not sku or d.sku.upper() == sku]
-            exact = [d for d in match if d.short_id == _short(self._ble.address)]
-            self._lan = (exact or (match if len(match) == 1 else [None]))[0]
+            short = _short(self._ble.address)
+            self._lan = next(
+                (d for d in devices if d.short_id == short and (not sku or d.sku.upper() == sku)),
+                None,
+            )
             return await self._create(self._ble.address)
         return self.async_show_form(
             step_id="bluetooth_confirm",
