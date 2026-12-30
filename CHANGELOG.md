@@ -4,6 +4,8 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-30
+
 ### Fixed
 
 - A brightness or color change that got lost on the way over Wi-Fi is sent again. Before, only on and off were checked.
