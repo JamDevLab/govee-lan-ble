@@ -1,5 +1,6 @@
 pytest-homeassistant-custom-component
 pyserial
+serialx
 hassil
 home-assistant-intents
 aiousbwatcher

@@ -30,7 +30,7 @@ from .const import (
     TRANSPORT_BLE,
     TRANSPORT_LAN,
 )
-from .lan import GoveeLanHub
+from .lan import GoveeLanHub, LanState
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -122,7 +122,7 @@ class GoveeCoordinator(DataUpdateCoordinator[GoveeState]):
                 st = await self.hub.async_status(self.host)
             except (TimeoutError, OSError) as err:
                 self._lan_failures += 1
-                _LOGGER.debug("LAN devStatus fehlgeschlagen (%s): %s", self._lan_failures, err)
+                _LOGGER.debug("LAN devStatus failed (%s): %s", self._lan_failures, err)
                 if self._lan_failures >= LAN_MAX_FAILURES:
                     await self._rediscover_ip()
             else:
@@ -137,18 +137,31 @@ class GoveeCoordinator(DataUpdateCoordinator[GoveeState]):
                     transport=TRANSPORT_LAN,
                 )
 
+        # A single lost UDP packet must not make the light unavailable.
+        keep = (
+            self.host is not None
+            and self.transport_mode != TRANSPORT_BLE
+            and self._lan_failures < LAN_MAX_FAILURES
+            and self.data.transport != "none"
+        )
         if self.ble_allowed:
             try:
                 bst = await self.ble.query_state()
             except Exception as err:  # noqa: BLE001
-                raise UpdateFailed(f"Weder LAN noch BLE erreichbar: {err}") from err
+                if keep:
+                    return self.data
+                raise UpdateFailed(f"Reachable over neither LAN nor BLE: {err}") from err
             new = replace(self.data, transport=TRANSPORT_BLE)
+            if time.monotonic() - self._last_cmd < SETTLE_TIME:
+                return new
             if bst.on is not None:
                 new.on = bst.on
             if bst.brightness_raw:
                 new.brightness_pct = self.ble.brightness_pct_from_raw(bst.brightness_raw)
             return new
 
+        if keep:
+            return self.data
         raise UpdateFailed("Device not reachable over LAN")
 
     # ------------------------------------------------------------ commands
@@ -224,6 +237,18 @@ class GoveeCoordinator(DataUpdateCoordinator[GoveeState]):
         if brightness_pct is not None:
             await self.ble.brightness(brightness_pct)
 
+    @staticmethod
+    def _settings_match(st: LanState, cmd: dict) -> bool:
+        """Brightness and color as wanted? Strips round values, so small differences count as equal."""
+        if not cmd["on"]:
+            return True
+        pct, rgb, kelvin = cmd["brightness_pct"], cmd["rgb"], cmd["kelvin"]
+        if pct is not None and abs(st.brightness_pct - max(1, min(100, pct))) > 2:
+            return False
+        if rgb is not None:
+            return all(abs(a - b) <= 5 for a, b in zip(st.rgb, rgb, strict=True))
+        return kelvin is None or abs(st.kelvin - kelvin) <= 100
+
     async def _verify(self, seq: int, cmd: dict) -> None:
         """Check that the last LAN command arrived; otherwise repeat once."""
         await asyncio.sleep(VERIFY_DELAY)
@@ -236,7 +261,8 @@ class GoveeCoordinator(DataUpdateCoordinator[GoveeState]):
                 st = None
             if seq != self._cmd_seq:
                 return
-            if st is not None and st.on == cmd["on"]:
+            # Wrong brightness or color is repeated over LAN only: the strip answers there, BLE would not help.
+            if st is not None and st.on == cmd["on"] and (attempt == "ble" or self._settings_match(st, cmd)):
                 self._lan_failures = 0
                 self.async_set_updated_data(replace(self.data, transport=TRANSPORT_LAN))
                 return
@@ -251,7 +277,7 @@ class GoveeCoordinator(DataUpdateCoordinator[GoveeState]):
                     try:
                         await self._send_ble(**cmd)
                     except Exception as err:  # noqa: BLE001
-                        _LOGGER.debug("BLE-Wiederholung fehlgeschlagen: %s", err)
+                        _LOGGER.debug("BLE repeat failed: %s", err)
                         return
                     self.async_set_updated_data(replace(self.data, transport=TRANSPORT_BLE))
                     return

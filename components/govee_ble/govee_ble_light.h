@@ -59,6 +59,7 @@ class GoveeBleLight : public light::LightOutput, public ble_client::BLEClientNod
   void request_connect_();
   void send_frame_(const Frame &frame);
   void build_pending_();
+  void drop_frames_();
   void handle_notify_(const uint8_t *data, uint16_t len);
   void check_color_reply_(uint8_t mode, uint8_t r, uint8_t g, uint8_t b);
   void push_frame_(const uint8_t *payload, size_t len, uint16_t delay_ms = 0);
@@ -106,6 +107,10 @@ class GoveeBleLight : public light::LightOutput, public ble_client::BLEClientNod
   std::array<uint16_t, 5> out_delay_{};  // Wartezeit vor dem jeweiligen Frame
   uint8_t out_len_{0};
   uint8_t out_pos_{0};
+  // What the frames in out_ contain
+  bool frames_power_{false};
+  bool frames_color_{false};
+  bool frames_brightness_{false};
 
   uint32_t last_send_{0};
   uint32_t last_activity_{0};

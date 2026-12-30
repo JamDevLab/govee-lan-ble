@@ -144,7 +144,7 @@ class GoveeBleClient:
             self._keep_alive(), f"govee_ble_keepalive_{self.address}"
         )
         self._reset_idle_timer()
-        _LOGGER.debug("%s: BLE verbunden", self.address)
+        _LOGGER.debug("%s: BLE connected", self.address)
         return client
 
     def _reset_idle_timer(self) -> None:

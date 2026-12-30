@@ -70,10 +70,10 @@ class GoveeLight(GoveeEntity, LightEntity):
                 kelvin=kwargs.get(ATTR_COLOR_TEMP_KELVIN),
             )
         except (UpdateFailed, Exception) as err:
-            raise HomeAssistantError(f"Govee-Befehl fehlgeschlagen: {err}") from err
+            raise HomeAssistantError(f"Govee command failed: {err}") from err
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         try:
             await self.coordinator.async_set(on=False)
         except (UpdateFailed, Exception) as err:
-            raise HomeAssistantError(f"Govee-Befehl fehlgeschlagen: {err}") from err
+            raise HomeAssistantError(f"Govee command failed: {err}") from err

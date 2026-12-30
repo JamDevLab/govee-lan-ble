@@ -58,7 +58,7 @@ class _HubProtocol(asyncio.DatagramProtocol):
         self._hub._handle_datagram(data, addr)
 
     def error_received(self, exc: Exception) -> None:  # pragma: no cover
-        _LOGGER.debug("UDP-Fehler: %s", exc)
+        _LOGGER.debug("UDP error: %s", exc)
 
 
 class GoveeLanHub:

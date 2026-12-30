@@ -4,6 +4,19 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-30
+
+### Fixed
+
+- A brightness or color change that got lost on the way over Wi-Fi is sent again. Before, only on and off were checked.
+- Bluetooth discovery links a strip with a LAN device only if both have the same short ID. Before, a second strip of the same model could be mixed up with the first.
+- "Bluetooth only" in the setup dialog also works when LAN devices are found.
+- A single lost answer no longer makes the light unavailable.
+- A Bluetooth status query right after a command no longer resets the shown state.
+- ESP32: a color or brightness change is sent again when a newer command or a lost connection stopped it halfway, and when the strip refused the first color format.
+- `hacs.json` names the Home Assistant version that is really needed (2025.3).
+- The remaining German log and error messages are English now.
+
 ## [1.1.0] - 2026-12-15
 
 ### Added
