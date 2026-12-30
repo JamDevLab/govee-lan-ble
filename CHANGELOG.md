@@ -6,6 +6,7 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ### Fixed
 
+- A brightness or color change that got lost on the way over Wi-Fi is sent again. Before, only on and off were checked.
 - Bluetooth discovery links a strip with a LAN device only if both have the same short ID. Before, a second strip of the same model could be mixed up with the first.
 - "Bluetooth only" in the setup dialog also works when LAN devices are found.
 - A single lost answer no longer makes the light unavailable.

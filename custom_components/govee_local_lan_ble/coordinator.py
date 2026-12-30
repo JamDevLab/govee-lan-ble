@@ -30,7 +30,7 @@ from .const import (
     TRANSPORT_BLE,
     TRANSPORT_LAN,
 )
-from .lan import GoveeLanHub
+from .lan import GoveeLanHub, LanState
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -237,6 +237,18 @@ class GoveeCoordinator(DataUpdateCoordinator[GoveeState]):
         if brightness_pct is not None:
             await self.ble.brightness(brightness_pct)
 
+    @staticmethod
+    def _settings_match(st: LanState, cmd: dict) -> bool:
+        """Brightness and color as wanted? Strips round values, so small differences count as equal."""
+        if not cmd["on"]:
+            return True
+        pct, rgb, kelvin = cmd["brightness_pct"], cmd["rgb"], cmd["kelvin"]
+        if pct is not None and abs(st.brightness_pct - max(1, min(100, pct))) > 2:
+            return False
+        if rgb is not None:
+            return all(abs(a - b) <= 5 for a, b in zip(st.rgb, rgb, strict=True))
+        return kelvin is None or abs(st.kelvin - kelvin) <= 100
+
     async def _verify(self, seq: int, cmd: dict) -> None:
         """Check that the last LAN command arrived; otherwise repeat once."""
         await asyncio.sleep(VERIFY_DELAY)
@@ -249,7 +261,8 @@ class GoveeCoordinator(DataUpdateCoordinator[GoveeState]):
                 st = None
             if seq != self._cmd_seq:
                 return
-            if st is not None and st.on == cmd["on"]:
+            # Wrong brightness or color is repeated over LAN only: the strip answers there, BLE would not help.
+            if st is not None and st.on == cmd["on"] and (attempt == "ble" or self._settings_match(st, cmd)):
                 self._lan_failures = 0
                 self.async_set_updated_data(replace(self.data, transport=TRANSPORT_LAN))
                 return

@@ -10,7 +10,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.govee_local_lan_ble.config_flow import GoveeLocalLanBleConfigFlow
 from custom_components.govee_local_lan_ble.const import DOMAIN
 from custom_components.govee_local_lan_ble.coordinator import GoveeCoordinator, GoveeState
-from custom_components.govee_local_lan_ble.lan import LanDeviceInfo
+from custom_components.govee_local_lan_ble.lan import LanDeviceInfo, LanState
 
 
 @pytest.mark.parametrize(("device_id", "host"), [("AA:BB:CC:DD:EE:FF:A5:EE", "192.0.2.1"), ("AA:BB:CC:DD:EE:FF:11:22", None)])
@@ -43,3 +43,17 @@ async def test_one_lost_answer_keeps_the_state(hass):
         assert (await coordinator._async_update_data()).on
         with pytest.raises(UpdateFailed):
             await coordinator._async_update_data()
+
+
+@pytest.mark.parametrize(("brightness", "repeats"), [(79, 0), (30, 1)])
+async def test_lost_brightness_is_sent_again(hass, brightness, repeats):
+    entry = MockConfigEntry(domain=DOMAIN, data={"host": "192.0.2.1", "ble_address": "AA:BB:CC:DD:A5:EE"})
+    hub = SimpleNamespace(async_status=AsyncMock(return_value=LanState(True, brightness, (0, 0, 0), 4000)))
+    coordinator = GoveeCoordinator(hass, entry, hub)
+    coordinator.data = GoveeState(on=True, transport="lan")
+    cmd = {"on": True, "brightness_pct": 80, "rgb": None, "kelvin": 4000}
+    with patch("custom_components.govee_local_lan_ble.coordinator.VERIFY_DELAY", 0), \
+         patch.object(coordinator, "_send_lan") as lan, patch.object(coordinator, "_send_ble", AsyncMock()) as ble:
+        await coordinator._verify(coordinator._cmd_seq, cmd)
+    assert lan.call_count == repeats
+    ble.assert_not_awaited()
